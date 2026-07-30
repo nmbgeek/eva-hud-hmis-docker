@@ -59,11 +59,39 @@ jobs:
         run: |
           echo "RELEASE_DATE=$(date --utc +"%Y-%m-%d")" >> $GITHUB_ENV
 
+      - name: Get R version from upstream lockfile
+        if: env.IMAGE_EXISTS == 'false'
+        env:
+          EVA_REF: ${{ steps.lastcommit.outputs.hash }}
+        run: |
+          LOCK_R_VERSION="$(
+            curl --fail --silent --show-error --location \
+              "https://raw.githubusercontent.com/abtassociates/eva/${EVA_REF}/renv.lock" |
+              jq --raw-output '.R.Version'
+          )"
+          if [[ ! "$LOCK_R_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid R version in upstream renv.lock: $LOCK_R_VERSION" >&2
+            exit 1
+          fi
+          R_VERSION="${LOCK_R_VERSION%.*}"
+          echo "Using latest rocker/shiny patch for R $R_VERSION (lockfile: $LOCK_R_VERSION)"
+          echo "R_VERSION=$R_VERSION" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        if: env.IMAGE_EXISTS == 'false'
+        uses: docker/setup-buildx-action@v4
+
       - name: Build and push Docker image
         if: env.IMAGE_EXISTS == 'false'
         uses: docker/build-push-action@v6
         with:
           context: . # Set the context to the root of the checked-out repo
+          build-args: |
+            R_VERSION=${{ env.R_VERSION }}
+            EVA_BRANCH=dev
+            EVA_REF=${{ steps.lastcommit.outputs.hash }}
+          cache-from: type=gha,scope=eva-dev
+          cache-to: type=gha,scope=eva-dev,mode=min,ignore-error=true
           push: true
           tags: |
             nmbgeek/eva-hud-hmis:dev

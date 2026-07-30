@@ -1,9 +1,15 @@
 # Base image https://hub.docker.com/u/rocker/
-FROM rocker/shiny:4.5.2
+ARG R_VERSION=4.5
+FROM rocker/shiny:${R_VERSION}
+
+ARG EVA_REPO=https://github.com/abtassociates/eva.git
+ARG EVA_BRANCH=main
+ARG EVA_REF=main
 
 # install debian packages needed for R compilation and git
 RUN apt-get update -qq && apt-get -y --no-install-recommends install \
     cmake \
+    curl \
     xz-utils \
     libssl-dev \
     libxml2-dev \
@@ -22,12 +28,12 @@ RUN apt-get update -qq && apt-get -y --no-install-recommends install \
 
 
 # clone eva
-RUN git clone https://github.com/abtassociates/eva.git /app
+RUN git clone --branch "${EVA_BRANCH}" --single-branch "${EVA_REPO}" /app && \
+    git -C /app checkout "${EVA_REF}"
 
 WORKDIR /app
 
-# install renv & restore packages
-RUN Rscript -e 'install.packages("renv")'
+# .Rprofile bootstraps the renv version pinned by eva/renv/activate.R
 RUN Rscript -e 'renv::restore()'
 
 # create metadata directory and set permissions
