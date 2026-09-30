@@ -1,8 +1,6 @@
 name: Monitor Upstream and Docker Build and Push - dev
 
 on:
-  schedule:
-    - cron: '0 0 * * *' # Check for new commits every 3 hours
   workflow_dispatch: # Allow manual dispatch
   repository_dispatch: # Allow dispatch from webhook
     types: [dev_commit]
@@ -33,8 +31,8 @@ jobs:
       - name: Check if Docker image exists
         id: check_image
         run: |
-          echo "Checking for nmbgeek/eva-hud-hmis:dev-$LATEST_COMMIT"
-          if docker manifest inspect nmbgeek/eva-hud-hmis:dev-$LATEST_COMMIT > /dev/null 2>&1; then
+          echo "Checking for nmbgeek/eva-hud-hmis:dev-${LATEST_COMMIT}"
+          if docker manifest inspect "nmbgeek/eva-hud-hmis:dev-${LATEST_COMMIT}" > /dev/null 2>&1; then
             echo "IMAGE_EXISTS=true" >> $GITHUB_ENV
             echo "Image with tag $LATEST_COMMIT already exists."
           else
@@ -43,7 +41,7 @@ jobs:
           fi
 
       - name: Checkout repository
-        if: env.IMAGE_EXISTS == 'false'
+        if: ${{ env.IMAGE_EXISTS == 'false' }}
         uses: actions/checkout@v7
         with:
           ref: dev
@@ -51,16 +49,16 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Proceed if new image needs to be built
-        if: env.IMAGE_EXISTS == 'false'
+        if: ${{ env.IMAGE_EXISTS == 'false' }}
         run: echo "Proceeding with Docker build and push."
 
       - name: Set release date
-        if: env.IMAGE_EXISTS == 'false'
+        if: ${{ env.IMAGE_EXISTS == 'false' }}
         run: |
           echo "RELEASE_DATE=$(date --utc +"%Y-%m-%d")" >> $GITHUB_ENV
 
       - name: Get R version from upstream lockfile
-        if: env.IMAGE_EXISTS == 'false'
+        if: ${{ env.IMAGE_EXISTS == 'false' }}
         env:
           EVA_REF: ${{ steps.lastcommit.outputs.hash }}
         run: |
@@ -78,11 +76,11 @@ jobs:
           echo "R_VERSION=$R_VERSION" >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
-        if: env.IMAGE_EXISTS == 'false'
+        if: ${{ env.IMAGE_EXISTS == 'false' }}
         uses: docker/setup-buildx-action@v4
 
       - name: Build and push Docker image
-        if: env.IMAGE_EXISTS == 'false'
+        if: ${{ env.IMAGE_EXISTS == 'false' }}
         uses: docker/build-push-action@v7
         with:
           context: . # Set the context to the root of the checked-out repo
@@ -96,4 +94,4 @@ jobs:
           tags: |
             nmbgeek/eva-hud-hmis:dev
             nmbgeek/eva-hud-hmis:dev-${{ env.RELEASE_DATE }}
-            nmbgeek/eva-hud-hmis:dev-${{ steps.lastcommit.outputs.shorthash }}
+            nmbgeek/eva-hud-hmis:dev-${{ env.LATEST_COMMIT }}

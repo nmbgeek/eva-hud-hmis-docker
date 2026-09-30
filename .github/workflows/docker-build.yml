@@ -1,8 +1,6 @@
 name: Monitor Upstream and Docker Build and Push
 
 on:
-  schedule:
-    - cron: '0 0 * * *' # Check for new commits every 3 hours
   workflow_dispatch: # Allow manual dispatch
   repository_dispatch: # Allow dispatch from webhook
     types: [main_commit]
@@ -33,7 +31,8 @@ jobs:
       - name: Check if Docker image exists
         id: check_image
         run: |
-          if docker manifest inspect nmbgeek/eva-hud-hmis:${{ env.LATEST_COMMIT }} > /dev/null 2>&1; then
+          echo "Checking for nmbgeek/eva-hud-hmis:${LATEST_COMMIT}"
+          if docker manifest inspect "nmbgeek/eva-hud-hmis:${LATEST_COMMIT}" > /dev/null 2>&1; then
             echo "IMAGE_EXISTS=true" >> $GITHUB_ENV
             echo "Image with tag $LATEST_COMMIT already exists."
           else
