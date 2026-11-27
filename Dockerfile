@@ -7,7 +7,9 @@ ARG EVA_BRANCH=main
 ARG EVA_REF=main
 
 # install debian packages needed for R compilation and git
-RUN apt-get update -qq && apt-get -y --no-install-recommends install \
+RUN apt-get update -qq && \
+    apt-get -y --no-install-recommends install --only-upgrade linux-libc-dev && \
+    apt-get -y --no-install-recommends install \
     cmake \
     curl \
     xz-utils \
